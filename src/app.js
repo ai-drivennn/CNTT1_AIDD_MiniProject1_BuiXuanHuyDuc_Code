@@ -2,7 +2,7 @@
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
 const { readData, writeData } = require('./store');
 const { today, addDays, formatDate } = require('./dates');
-const { normalizeCode, formatBookLine, nextLoanCode } = require('./library');
+const { normalizeCode, availableCopies, formatBookLine, isOverdueLoan, nextLoanCode } = require('./library');
 
 const USAGE = [
   'Cách dùng:',
@@ -41,6 +41,17 @@ function handleBorrow(args) {
 
   const loans = readData('loans');
   const now = today();
+  const readerLoans = loans.filter(l => l.reader === reader.code && l.return_date === null);
+  if (readerLoans.some(l => isOverdueLoan(l, now))) {
+    return { code: 1, errors: [`${reader.code} có sách quá hạn, cần trả trước khi mượn`] };
+  }
+  if (readerLoans.length >= 3) {
+    return { code: 1, errors: [`${reader.code} đang mượn 3 cuốn, không mượn thêm được`] };
+  }
+  if (availableCopies(book, loans) <= 0) {
+    return { code: 1, errors: [`Sách ${book.code} đã hết bản`] };
+  }
+
   const dueDate = addDays(now, 14);
   const code = nextLoanCode(loans);
   loans.push({
