@@ -1,7 +1,8 @@
 // Thư viện câu lạc bộ đọc sách. Chạy: node src/app.js <lệnh> [tham số]
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
-const { readData } = require('./store');
-const { formatBookLine } = require('./library');
+const { readData, writeData } = require('./store');
+const { today, addDays, formatDate } = require('./dates');
+const { normalizeCode, formatBookLine, nextLoanCode } = require('./library');
 
 const USAGE = [
   'Cách dùng:',
@@ -17,11 +18,52 @@ function handleBooks() {
   return { code: 0, lines: books.map(b => formatBookLine(b, loans)) };
 }
 
+function handleBorrow(args) {
+  const rawBook = String(args[0] || '').trim();
+  const rawReader = String(args[1] || '').trim();
+  if (!rawBook || !rawReader) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>'] };
+  }
+
+  const books = readData('books');
+  const bookCode = normalizeCode(rawBook);
+  const book = books.find(b => normalizeCode(b.code) === bookCode);
+  if (!book) {
+    return { code: 1, errors: [`Không có sách ${rawBook}`] };
+  }
+
+  const readers = readData('readers');
+  const readerCode = normalizeCode(rawReader);
+  const reader = readers.find(r => normalizeCode(r.code) === readerCode);
+  if (!reader) {
+    return { code: 1, errors: [`Không có bạn đọc ${rawReader}`] };
+  }
+
+  const loans = readData('loans');
+  const now = today();
+  const dueDate = addDays(now, 14);
+  const code = nextLoanCode(loans);
+  loans.push({
+    code,
+    book: book.code,
+    reader: reader.code,
+    borrow_date: now,
+    due_date: dueDate,
+    return_date: null,
+  });
+  writeData('loans', loans);
+  return {
+    code: 0,
+    lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(dueDate)}`],
+  };
+}
+
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
 // Trả { code: mã thoát, lines: các dòng in ra màn hình (console.log), errors: các dòng báo lỗi (console.error) }.
 function run(params) {
-  const [command] = params || [];
+  const [command, ...args] = params || [];
   if (command === 'books') return handleBooks();
+  if (command === 'borrow') return handleBorrow(args);
   return { code: 1, errors: USAGE };
 }
 
