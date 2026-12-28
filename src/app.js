@@ -2,7 +2,14 @@
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
 const { readData, writeData } = require('./store');
 const { today, addDays, daysBetween, formatDate } = require('./dates');
-const { normalizeCode, availableCopies, formatBookLine, isOverdueLoan, nextLoanCode } = require('./library');
+const {
+  normalizeCode,
+  availableCopies,
+  formatBookLine,
+  isOverdueLoan,
+  nextLoanCode,
+  searchBooks,
+} = require('./library');
 
 const USAGE = [
   'Cách dùng:',
@@ -10,6 +17,7 @@ const USAGE = [
   '  node src/app.js borrow <mã sách> <mã bạn đọc>   tạo phiếu mượn, hạn trả sau 14 ngày',
   '  node src/app.js return <mã phiếu>               trả sách',
   '  node src/app.js overdue                         phiếu quá hạn chưa trả',
+  '  node src/app.js search <từ khóa>                tìm sách theo tên hoặc tác giả (không cần dấu)',
 ];
 
 function handleBooks() {
@@ -112,6 +120,20 @@ function handleOverdue() {
   return { code: 0, lines };
 }
 
+function handleSearch(args) {
+  const rawKeyword = (args || []).join(' ').trim();
+  if (!rawKeyword) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js search <từ khóa>'] };
+  }
+  const books = readData('books');
+  const loans = readData('loans');
+  const matched = searchBooks(books, rawKeyword);
+  if (!matched.length) {
+    return { code: 0, lines: [`Không tìm thấy sách nào khớp "${rawKeyword}"`] };
+  }
+  return { code: 0, lines: matched.map(b => formatBookLine(b, loans)) };
+}
+
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
 // Trả { code: mã thoát, lines: các dòng in ra màn hình (console.log), errors: các dòng báo lỗi (console.error) }.
 function run(params) {
@@ -120,6 +142,7 @@ function run(params) {
   if (command === 'borrow') return handleBorrow(args);
   if (command === 'return') return handleReturn(args);
   if (command === 'overdue') return handleOverdue();
+  if (command === 'search') return handleSearch(args);
   return { code: 1, errors: USAGE };
 }
 

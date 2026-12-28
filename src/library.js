@@ -29,10 +29,30 @@ function nextLoanCode(loans) {
   return 'PM' + String(max + 1).padStart(3, '0');
 }
 
+function unaccentText(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function searchBooks(books, keyword) {
+  const needle = unaccentText(keyword);
+  return books.filter(
+    b => unaccentText(b.name).includes(needle) || unaccentText(b.author).includes(needle),
+  );
+}
+
 module.exports = {
   normalizeCode,
   availableCopies,
   formatBookLine,
   isOverdueLoan,
   nextLoanCode,
+  unaccentText,
+  searchBooks,
 };

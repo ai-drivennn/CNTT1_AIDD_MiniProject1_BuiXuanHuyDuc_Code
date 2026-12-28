@@ -9,6 +9,7 @@
   - `node scripts/try.js borrow S03 BD05`
   - `node scripts/try.js return PM004`
   - `node scripts/try.js overdue`
+  - `node scripts/try.js search mang`
 
 ## Cấu trúc thư mục
 
